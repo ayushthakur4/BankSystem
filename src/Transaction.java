@@ -3,87 +3,75 @@ import javax.swing.*;
 import java.sql.*;
 
 public class Transaction extends JDialog {
-    private Dashboard dashboard;
-    private String user, type, accountType, branch;
+    private final Dashboard dashboard;
+    private final String user, type, acType, branch;
 
-    public Transaction(String user, String type, String accountType, String branch, Dashboard dashboard) {
+    public Transaction(String user, String type, String acType, String branch, Dashboard dashboard) {
         super(dashboard, "Transaction - " + type.toUpperCase(), true);
         this.user = user; this.type = type;
-        this.accountType = accountType; this.branch = branch;
+        this.acType = acType; this.branch = branch;
         this.dashboard = dashboard;
 
-        setSize(420, 280);
+        setSize(420, 220);
         setLayout(null);
         getContentPane().setBackground(new Color(245, 245, 245));
 
-        JLabel l = new JLabel("Amount to " + type + " (₹):");
-        l.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        l.setBounds(30, 20, 360, 35);
-        add(l);
+        JLabel label = new JLabel("Amount to " + type + " (₹):");
+        label.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        label.setBounds(30, 15, 360, 35);
+        add(label);
 
-        JTextField amountField = new JTextField();
-        amountField.setBounds(30, 65, 340, 50);
-        amountField.setFont(new Font("Segoe UI", Font.BOLD, 28));
-        add(amountField);
+        JTextField amtField = new JTextField();
+        amtField.setBounds(30, 55, 340, 50);
+        amtField.setFont(new Font("Segoe UI", Font.BOLD, 28));
+        add(amtField);
 
-        JProgressBar bar = new JProgressBar(0, 100);
-        bar.setBounds(30, 130, 340, 22);
-        bar.setStringPainted(true); bar.setString("Ready");
-        add(bar);
-
-        JButton actionBtn = createBtn(type.toUpperCase(), new Color(46, 204, 113), 30, 170);
-        JButton cancelBtn = createBtn("CANCEL", new Color(192, 57, 43), 225, 170);
-        add(actionBtn); add(cancelBtn);
-
-        actionBtn.addActionListener(e -> {
+        JButton ok = createBtn(type.toUpperCase(), new Color(46, 204, 113), 30, 120);
+        JButton cancel = createBtn("CANCEL", new Color(192, 57, 43), 220, 120);
+        ok.addActionListener(e -> {
             try {
-                double amt = Double.parseDouble(amountField.getText());
-                if (amt <= 0) throw new Exception();
-                actionBtn.setEnabled(false);
-                bar.setString("Processing...");
-                new Thread(() -> {
-                    for (int i = 0; i <= 100; i += 10) {
-                        final int v = i;
-                        SwingUtilities.invokeLater(() -> bar.setValue(v));
-                        try { Thread.sleep(80); } catch (Exception ex) {}
-                    }
-                    SwingUtilities.invokeLater(() -> processTransaction(amt, bar));
-                }).start();
-            } catch (Exception ex) { JOptionPane.showMessageDialog(this, "Enter a valid amount."); }
+                double amt = Double.parseDouble(amtField.getText());
+                if (amt <= 0) throw new NumberFormatException();
+                process(amt);
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Enter a valid amount.");
+            }
         });
-
-        cancelBtn.addActionListener(e -> dispose());
+        cancel.addActionListener(e -> dispose());
+        add(ok); add(cancel);
         setLocationRelativeTo(dashboard);
         setVisible(true);
     }
 
-    private JButton createBtn(String text, Color c, int x, int y) {
+    private JButton createBtn(String text, Color color, int x, int y) {
         JButton b = new JButton(text);
         b.setBounds(x, y, 180, 50);
         b.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        b.setBackground(c); b.setForeground(Color.WHITE);
+        b.setBackground(color); b.setForeground(Color.WHITE);
         b.setFocusPainted(false);
         return b;
     }
 
-    private void processTransaction(double amt, JProgressBar bar) {
+    private void process(double amt) {
         try {
-            DBConnection c = new DBConnection();
-            ResultSet rs = c.st.executeQuery("SELECT balance FROM users WHERE username='" + user + "'");
-            if (rs.next()) {
-                double bal = rs.getDouble("balance");
-                if (type.equals("deposit")) bal += amt;
-                else if (bal >= amt) bal -= amt;
-                else { bar.setString("Insufficient Balance!"); JOptionPane.showMessageDialog(this, "Insufficient Balance!"); return; }
-                c.st.executeUpdate("UPDATE users SET balance=" + bal + " WHERE username='" + user + "'");
-                c.st.executeUpdate("INSERT INTO txn_history (username,type,amount,branch,account_type) VALUES ('" +
-                    user + "','" + type + "'," + amt + ",'" + branch + "','" + accountType + "')");
-                bar.setString("Done! Balance: ₹" + bal);
-                dashboard.log("Transaction successful! New Balance: ₹" + bal);
-                dashboard.loadHistory();
-                JOptionPane.showMessageDialog(this, "Success! New Balance: ₹" + bal);
-                dispose();
+            ResultSet rs = DBConnection.st.executeQuery(
+                "SELECT balance FROM users WHERE username='" + user + "'");
+            if (!rs.next()) return;
+            double bal = rs.getDouble("balance");
+            if (type.equals("withdraw") && bal < amt) {
+                JOptionPane.showMessageDialog(this, "Insufficient Balance!");
+                return;
             }
-        } catch (Exception e) { bar.setString("Error!"); JOptionPane.showMessageDialog(this, "Transaction failed."); }
+            bal += type.equals("deposit") ? amt : -amt;
+            DBConnection.st.executeUpdate(
+                "UPDATE users SET balance=" + bal + " WHERE username='" + user + "'");
+            DBConnection.st.executeUpdate(
+                "INSERT INTO txn_history(username,type,amount,branch,account_type) VALUES('" +
+                user + "','" + type + "'," + amt + ",'" + branch + "','" + acType + "')");
+            dashboard.log("Transaction successful! New Balance: ₹" + bal);
+            dashboard.loadHistory();
+            JOptionPane.showMessageDialog(this, "Success! New Balance: ₹" + bal);
+            dispose();
+        } catch (Exception e) { JOptionPane.showMessageDialog(this, "Transaction failed."); }
     }
 }

@@ -3,6 +3,7 @@ import javax.swing.*;
 import java.sql.ResultSet;
 
 public class Login extends JFrame {
+
     public Login() {
         setTitle("Bank Secure Login");
         setSize(600, 450);
@@ -16,10 +17,7 @@ public class Login extends JFrame {
         add(title);
 
         addLabel("Username:", 80, 120);
-        JTextField userField = new JTextField();
-        userField.setBounds(230, 120, 270, 45);
-        userField.setFont(new Font("Segoe UI", Font.PLAIN, 22));
-        add(userField);
+        JTextField userField = createField(230, 120);
 
         addLabel("Password:", 80, 190);
         JPasswordField passField = new JPasswordField();
@@ -28,14 +26,21 @@ public class Login extends JFrame {
         add(passField);
 
         JButton loginBtn = createBtn("LOGIN", new Color(39, 174, 96), 80, 280);
-        loginBtn.addActionListener(e -> login(userField.getText(), new String(passField.getPassword())));
-        
         JButton clearBtn = createBtn("CLEAR", new Color(192, 57, 43), 300, 280);
+        loginBtn.addActionListener(e -> login(userField.getText(), new String(passField.getPassword())));
         clearBtn.addActionListener(e -> { userField.setText(""); passField.setText(""); });
 
         setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
         setVisible(true);
+    }
+
+    private JTextField createField(int x, int y) {
+        JTextField f = new JTextField();
+        f.setBounds(x, y, 270, 45);
+        f.setFont(new Font("Segoe UI", Font.PLAIN, 22));
+        add(f);
+        return f;
     }
 
     private void addLabel(String text, int x, int y) {
@@ -46,27 +51,23 @@ public class Login extends JFrame {
         add(l);
     }
 
-    private JButton createBtn(String text, Color c, int x, int y) {
+    private JButton createBtn(String text, Color color, int x, int y) {
         JButton b = new JButton(text);
         b.setBounds(x, y, 200, 55);
         b.setFont(new Font("Segoe UI", Font.BOLD, 24));
-        b.setBackground(c);
+        b.setBackground(color);
         b.setForeground(Color.WHITE);
         b.setFocusPainted(false);
         add(b);
         return b;
     }
 
-    private void login(String username, String password) {
+    private void login(String user, String pass) {
         try {
-            ResultSet rs = new DBConnection().st.executeQuery(
-                "SELECT * FROM users WHERE username='" + username + "' AND password='" + password + "'");
-            if (rs.next()) {
-                setVisible(false);
-                new Dashboard(username);
-            } else {
-                JOptionPane.showMessageDialog(this, "Incorrect Username or Password");
-            }
+            ResultSet rs = DBConnection.st.executeQuery(
+                "SELECT * FROM users WHERE username='" + user + "' AND password='" + pass + "'");
+            if (rs.next()) { setVisible(false); new Dashboard(user); }
+            else JOptionPane.showMessageDialog(this, "Incorrect Username or Password");
         } catch (Exception e) { JOptionPane.showMessageDialog(this, "Database Error!"); }
     }
 
